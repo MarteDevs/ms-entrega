@@ -7,8 +7,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 @FeignClient(
     name = "ms-pedidos",
-    url = "http://localhost:8083",
-    fallback = PedidosClientFallback.class
+    url = "${feign.client.config.ms-pedidos.url:http://localhost:8083}"
 )
 public interface PedidosClient {
 

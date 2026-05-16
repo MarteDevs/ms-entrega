@@ -11,6 +11,8 @@ import com.madera.entrega.model.EstadoEntrega;
 import com.madera.entrega.model.HistorialEntrega;
 import com.madera.entrega.repository.EntregaRepository;
 import com.madera.entrega.repository.HistorialEntregaRepository;
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import io.github.resilience4j.retry.annotation.Retry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -98,6 +100,8 @@ public class EntregaServiceImpl implements EntregaService {
 
     @Override
     @Transactional
+    @CircuitBreaker(name = "pedidos", fallbackMethod = "fallbackConfirmarRecepcion")
+    @Retry(name = "pedidos")
     public EntregaResponse confirmarRecepcion(Long id, ConfirmarRecepcionRequest request) {
         Entrega entrega = obtenerEntidadPorId(id);
 
@@ -118,6 +122,17 @@ public class EntregaServiceImpl implements EntregaService {
 
         pedidosClient.actualizarEstadoPedido(entrega.getPedidoId(), "ENTREGADO");
         return mapToResponse(entrega);
+    }
+
+    // ─── FALLBACK para confirmar recepcion ──────────────────────────────────
+    public EntregaResponse fallbackConfirmarRecepcion(Long id, ConfirmarRecepcionRequest request, Exception ex) {
+        log.error("No se pudo actualizar estado del pedido #{} en ms-pedidos. Circuit Breaker activo.", id);
+        
+        Entrega entrega = obtenerEntidadPorId(id);
+        // Retornamos la entrega pero con un mensaje de advertencia
+        EntregaResponse response = mapToResponse(entrega);
+        response.setObservaciones("AVISO: Entrega registrada localmente pero no se pudo notificar a ms-pedidos. Motivo: " + ex.getMessage());
+        return response;
     }
 
     @Override
